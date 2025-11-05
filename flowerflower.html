@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>랜덤 미로 퀴즈 찾기 (최대 확대, 만 5세 터치 지원)</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"> <style>
+        body { 
+            font-family: 'Malgun Gothic', 'Dotum', sans-serif; 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            background-color: #e8f5e9; 
+            padding: 10px; /* 패딩을 줄여서 화면 공간 확보 */
+            touch-action: manipulation; /* 스크롤 방지 */
+            margin: 0; /* 기본 마진 제거 */
+            overflow-x: hidden; /* 가로 스크롤 방지 */
+        }
+        h1 { 
+            color: #388e3c; 
+            margin-bottom: 10px; 
+            font-size: 28px; /* 제목도 더 크게 */
+            text-align: center;
+        }
+        .game-info { 
+            color: #555; 
+            margin-bottom: 15px; 
+            font-size: 18px; /* 정보 텍스트도 크게 */
+            text-align: center;
+        }
+        
+        /* 미로 스타일: 초록색 풀숲 */
+        #maze-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 100px); /* 5x5 미로, 100px로 최대 확대! */
+            grid-template-rows: repeat(5, 100px);
+            border: 6px solid #388e3c; /* 테두리 더 두껍게 */
+            background-color: #81c784; 
+            box-shadow: 0 8px 16px rgba(0,0,0,0.4); /* 그림자도 강조 */
+            cursor: default; 
+            max-width: 500px; /* 미로 최대 너비 설정 */
+            width: 100%; /* 모바일에서 화면 너비에 맞게 조정 */
+        }
+        .cell {
+            width: 100px; /* 확대된 크기 */
+            height: 100px; /* 확대된 크기 */
+            background-color: #81c784;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 60px; /* 아이콘 크기 더 확대 */
+            cursor: default;
+            border: 1px solid #66bb6a;
+        }
+        .path { background-color: #a5d6a7; } 
+        .wall { background-color: #4caf50; } 
+        
+        /* 특수 칸 */
+        .start { background-color: #ffe082; }
+        .goal { background-color: #ff8a65; }
+        .visited { background-color: #c8e6c9; } 
+        
+        /* 캐릭터 (꽃을 든 소녀) */
+        .player { font-size: 80px; } /* 소녀 아이콘 크기 최대로 확대 */
+        
+        /* 퀴즈 창 */
+        #quiz-overlay {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background-color: rgba(0, 0, 0, 0.7);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+        }
+        .quiz-box {
+            background-color: #fff;
+            padding: 40px; 
+            border-radius: 20px; /* 모서리 더 둥글게 */
+            text-align: center;
+            width: 90%; 
+            max-width: 550px; /* 퀴즈 박스도 더 넓게 */
+            box-shadow: 0 10px 20px rgba(0,0,0,0.4);
+            border: 6px solid #ffab91; /* 테두리 더 두껍게 */
+        }
+        .quiz-box h3 { 
+            color: #e57373; 
+            margin-top: 0; 
+            font-size: 24px; /* 제목 텍스트도 더 크게 */
+        }
+        .quiz-box p { 
+            font-size: 26px; /* 퀴즈 문제 텍스트 더 확대 */
+            line-height: 1.4; /* 줄 간격 조절 */
+        } 
+        .quiz-box button {
+            padding: 18px 35px; /* 버튼 크기 더 확대 */
+            margin: 18px;
+            font-size: 26px; /* 버튼 텍스트 더 확대 */
+            cursor: pointer;
+            border: none;
+            border-radius: 10px; /* 버튼 모서리 더 둥글게 */
+            transition: background-color 0.2s;
+        }
+        #btn-o { background-color: #42a5f5; color: white; }
+        #btn-x { background-color: #ef5350; color: white; }
+        #btn-o:hover { background-color: #2196f3; }
+        #btn-x:hover { background-color: #e53935; }
+        
+        /* 승리 창 */
+        #win-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background-color: rgba(255, 255, 255, 0.98); /* 배경 더 밝게 */
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            z-index: 20;
+        }
+        #win-overlay h2 { 
+            color: #f9a825; 
+            font-size: 60px; /* 승리 텍스트 더 확대 */
+            margin-bottom: 15px;
+        } 
+        #win-overlay p { 
+            font-size: 30px; 
+            color: #388e3c; 
+            margin-bottom: 25px;
+        } 
+        #win-overlay div {
+            font-size: 100px; /* 할머니 + 꽃 아이콘 더 크게 */
+        }
+        #reset-button {
+            padding: 18px 35px; /* 버튼 크기 더 확대 */
+            font-size: 24px; /* 버튼 텍스트 더 확대 */
+            margin-top: 30px;
+            background-color: #388e3c;
+            color: white;
+            border: none;
+            border-radius: 10px; /* 버튼 모서리 더 둥글게 */
+            cursor: pointer;
+        }
+        #reset-button:hover {
+            background-color: #2e7d32;
+        }
+
+        /* 반응형 디자인 추가: 작은 화면에서는 글자 크기를 조금 더 줄여서 잘 보이게 함 */
+        @media (max-width: 550px) {
+            h1 { font-size: 24px; }
+            .game-info { font-size: 14px; }
+            #maze-grid { 
+                grid-template-columns: repeat(5, 70px); /* 더 작은 화면에서는 70px로 조절 */
+                grid-template-rows: repeat(5, 70px);
+                max-width: 350px;
+            }
+            .cell { width: 70px; height: 70px; font-size: 45px; }
+            .player { font-size: 60px; }
+            .quiz-box h3 { font-size: 20px; }
+            .quiz-box p { font-size: 20px; }
+            .quiz-box button { padding: 12px 25px; font-size: 20px; }
+            #win-overlay h2 { font-size: 45px; }
+            #win-overlay p { font-size: 22px; }
+            #win-overlay div { font-size: 80px; }
+            #reset-button { padding: 12px 25px; font-size: 20px; }
+        }
+    </style>
+</head>
+<body onload="initGame()">
+
+    <h1>🌹 꽃을 든 소녀의 퀴즈 미로 찾기 🌷</h1>
+    <div class="game-info">
+        키보드 화살표 또는 **화면을 밀어서 (스와이프)** 소녀를 움직여보세요! (다음 퀴즈 순서: <span id="quiz-count">1</span> / 20)
+    </div>
+    
+    <div id="maze-grid">
+        </div>
+
+    <div id="quiz-overlay">
+        <div class="quiz-box">
+            <h3>미션! 이 길을 지나려면 문제를 풀어야 해요! (퀴즈 <span id="quiz-num"></span>)</h3>
+            <p id="quiz-text"></p>
+            <p id="quiz-answer-status" style="color: red;"></p>
+            <button id="btn-o">O</button>
+            <button id="btn-x">X</button>
+        </div>
+    </div>
+
+    <div id="win-overlay">
+        <h2>🎉 성공! 할머니를 만났어요! 🎉</h2>
+        <p>우리 소녀가 할머니에게 예쁜 꽃을 선물했습니다!</p>
+        <div style="font-size: 80px;">👵🏻💐👧🏻</div>
+        <button id="reset-button" onclick="resetGame()">새로운 미로 시작하기</button>
+    </div>
+
+    <script>
+        // ----------------------------------------------------
+        // 1. 퀴즈 데이터 (변경 없음)
+        // ----------------------------------------------------
+        const quizzes = [
+            { q: "꽃이 시들지 않게 하려면 물을 줘야 한다.", a: "O" },
+            { q: "해바라기는 햇님을 좋아해서 해가 있는 곳을 따라 움직인다.", a: "O" },
+            { q: "모든 꽃은 빨간색이다.", a: "X" },
+            { q: "벌이 꽃에 오면 꽃은 아프다.", a: "X" },
+            { q: "나무는 풀보다 키가 훨씬 크다.", a: "O" },
+            { q: "예쁜 장미꽃의 줄기에는 뾰족한 가시가 하나도 없다.", a: "X" },
+            { q: "씨앗을 흙 속에 묻어야 예쁜 꽃이 나온다.", a: "O" },
+            { q: "꽃은 빨간색, 노란색, 파란색 등 여러 가지 색깔이 있다.", a: "O" },
+            { q: "잎이 없는 식물도 숨을 쉴 수 있다.", a: "X" },
+            { q: "민들레 홀씨는 바람을 타고 멀리멀리 날아간다.", a: "O" },
+            { q: "우리가 먹는 밥(쌀)도 식물이 키운 곡식이다.", a: "O" },
+            { q: "귤 나무에서는 사과가 열린다.", a: "X" },
+            { q: "물을 많이 줄수록 꽃은 더 빨리 자란다.", a: "X" },
+            { q: "꽃잎의 예쁜 색깔은 벌과 나비를 불러들이는 역할을 한다.", a: "O" },
+            { q: "땅 속에는 식물의 뿌리가 숨어있다.", a: "O" },
+            { q: "씨앗을 심은 지 하루 만에 모두 싹이 돋아난다.", a: "X" },
+            { q: "튤립은 꽃병에 꽂아도 계속 키가 조금씩 자랄 수 있다.", a: "O" },
+            { q: "밤이 되면 식물도 우리처럼 잠을 잔다.", a: "O" },
+            { q: "코끼리는 꽃을 아주 좋아해서 자주 먹는다.", a: "X" },
+            { q: "무궁화는 우리나라의 꽃이다.", a: "O" }
+        ];
+
+        // ----------------------------------------------------
+        // 2. 미로 구조 및 초기 설정 (변경 없음)
+        // ----------------------------------------------------
+        
+        const SIZE = 5;
+        let MAZE = [];
+        let playerPos = { row: 0, col: 0 }; 
+        let goalPos = { row: SIZE - 1, col: SIZE - 1 };
+        let quizIndexCounter = 0;
+        let pendingMove = null;
+
+        const $grid = document.getElementById('maze-grid');
+        const $quizOverlay = document.getElementById('quiz-overlay');
+        const $quizText = document.getElementById('quiz-text');
+        const $quizStatus = document.getElementById('quiz-answer-status');
+        const $quizCount = document.getElementById('quiz-count');
+        const $quizNum = document.getElementById('quiz-num');
+        const $winOverlay = document.getElementById('win-overlay');
+
+        function createMaze() {
+            MAZE = Array(SIZE).fill(0).map(() => Array(SIZE).fill(1));
+            const directions = [[0, 2], [0, -2], [2, 0], [-2, 0]]; 
+
+            function shuffle(array) {
+                for (let i = array.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [array[i], array[j]] = [array[j], array[i]];
+                }
+            }
+
+            function carvePath(r, c) {
+                MAZE[r][c] = 0; 
+                
+                let shuffledDirections = [...directions];
+                shuffle(shuffledDirections);
+
+                for (const [dr, dc] of shuffledDirections) {
+                    const nextR = r + dr;
+                    const nextC = c + dc;
+                    const wallR = r + dr / 2;
+                    const wallC = c + dc / 2;
+
+                    if (nextR >= 0 && nextR < SIZE && nextC >= 0 && nextC < SIZE && MAZE[nextR][nextC] === 1) {
+                        MAZE[wallR][wallC] = 0; 
+                        carvePath(nextR, nextC);
+                    }
+                }
+            }
+            
+            carvePath(0, 0);
+
+            MAZE[0][0] = 2; 
+            MAZE[SIZE - 1][SIZE - 1] = 3; 
+            
+            if (MAZE[1][1] === 0) MAZE[1][1] = 4;
+            if (MAZE[3][3] === 0) MAZE[3][3] = 4;
+            if (MAZE[1][3] === 0) MAZE[1][3] = 4;
+        }
+
+        // ----------------------------------------------------
+        // 4. 게임 초기화 및 그리기 (변경 없음)
+        // ----------------------------------------------------
+        function drawMaze() {
+            $grid.innerHTML = '';
+            for (let r = 0; r < SIZE; r++) {
+                for (let c = 0; c < SIZE; c++) {
+                    const cell = document.createElement('div');
+                    cell.classList.add('cell');
+                    cell.id = `cell-${r}-${c}`;
+
+                    const cellType = MAZE[r][c];
+                    if (cellType === 0) cell.classList.add('path');
+                    else if (cellType === 1) cell.classList.add('wall');
+                    else if (cellType === 2) cell.classList.add('start'); 
+                    else if (cellType === 3) {
+                        cell.classList.add('goal');
+                        cell.innerHTML = '👵🏻'; 
+                    }
+                    else if (cellType === 4) {
+                        cell.classList.add('path');
+                        cell.innerHTML = '🌷'; 
+                    }
+
+                    $grid.appendChild(cell);
+                }
+            }
+            drawPlayer();
+            updateQuizCount();
+        }
+
+        function drawPlayer() {
+            const prevPlayerCell = document.querySelector('.player');
+            if (prevPlayerCell) {
+                const prevR = parseInt(prevPlayerCell.id.split('-')[1]);
+                const prevC = parseInt(prevPlayerCell.id.split('-')[2]);
+                const prevType = MAZE[prevR][prevC];
+
+                prevPlayerCell.innerHTML = (prevType === 3 ? '👵🏻' : (prevType === 4 ? '🌷' : ''));
+                prevPlayerCell.classList.remove('player');
+                
+                if (prevType === 0 || prevType === 4) {
+                    prevPlayerCell.classList.add('visited');
+                    prevPlayerCell.classList.remove('path');
+                }
+            }
+
+            const currentCell = document.getElementById(`cell-${playerPos.row}-${playerPos.col}`);
+            if (currentCell) {
+                currentCell.classList.add('player');
+                currentCell.innerHTML = '👧🏻💐'; 
+                currentCell.classList.remove('visited'); 
+            }
+        }
+
+        function updateQuizCount() {
+            const nextQuizNumber = quizIndexCounter + 1;
+            $quizCount.textContent = `${nextQuizNumber > quizzes.length ? quizzes.length : nextQuizNumber}`; 
+        }
+
+        // ----------------------------------------------------
+        // 5. 움직임 및 퀴즈 관련 로직 (변경 없음)
+        // ----------------------------------------------------
+        function tryMove(dr, dc) {
+            if ($quizOverlay.style.display === 'flex') return; 
+
+            const newRow = playerPos.row + dr;
+            const newCol = playerPos.col + dc;
+
+            if (newRow < 0 || newRow >= SIZE || newCol < 0 || newCol >= SIZE || MAZE[newRow][newCol] === 1) return;
+            
+            if (newRow === playerPos.row && newCol === playerPos.col) return;
+
+            const nextCellType = MAZE[newRow][newCol];
+            const nextCell = document.getElementById(`cell-${newRow}-${newCol}`);
+
+            if (nextCellType === 3) {
+                executeMove(newRow, newCol);
+                return;
+            }
+
+            if ((nextCellType === 0 || nextCellType === 4) && !nextCell.classList.contains('visited') && quizIndexCounter < quizzes.length) {
+                
+                pendingMove = { row: newRow, col: newCol };
+                showQuiz(quizzes[quizIndexCounter].q, quizIndexCounter + 1);
+                return; 
+            }
+            
+            executeMove(newRow, newCol);
+        }
+
+        function executeMove(newRow, newCol) {
+            playerPos = { row: newRow, col: newCol };
+            drawPlayer();
+
+            const nextCellType = MAZE[newRow][newCol];
+
+            if (nextCellType === 3) {
+                $winOverlay.style.display = 'flex'; 
+            }
+        }
+
+
+        function showQuiz(question, number) {
+            $quizNum.textContent = number;
+            $quizText.textContent = question;
+            $quizStatus.textContent = '';
+            $quizOverlay.style.display = 'flex';
+        }
+
+        function checkAnswer(userAnswer) {
+            const correct = quizzes[quizIndexCounter].a;
+
+            if (userAnswer === correct) {
+                $quizStatus.textContent = '🎉 정답입니다! 다음 길로 갈 수 있게 되었어요.';
+                $quizStatus.style.color = '#388e3c';
+                
+                quizIndexCounter++;
+                updateQuizCount();
+
+                if (pendingMove) {
+                    setTimeout(() => {
+                        $quizOverlay.style.display = 'none';
+                        executeMove(pendingMove.row, pendingMove.col);
+                        pendingMove = null;
+                    }, 800);
+                }
+            } else {
+                $quizStatus.textContent = '🤔 아쉽지만 틀렸어요. 다시 한번 생각해서 풀어보세요!';
+                $quizStatus.style.color = 'red';
+            }
+        }
+        
+        // ----------------------------------------------------
+        // 6. 이벤트 리스너: 키보드 (PC) 및 터치 (모바일) (변경 없음)
+        // ----------------------------------------------------
+
+        // A. 키보드 이벤트 (PC용)
+        document.addEventListener('keydown', (e) => {
+            if ($quizOverlay.style.display === 'flex') {
+                if (e.key.toUpperCase() === 'O') checkAnswer('O');
+                if (e.key.toUpperCase() === 'X') checkAnswer('X');
+                return;
+            }
+
+            switch (e.key) {
+                case 'ArrowUp': tryMove(-1, 0); break;
+                case 'ArrowDown': tryMove(1, 0); break;
+                case 'ArrowLeft': tryMove(0, -1); break;
+                case 'ArrowRight': tryMove(0, 1); break;
+            }
+        });
+        
+        // B. 터치 이벤트 (모바일용)
+        let touchstartX = 0;
+        let touchstartY = 0;
+        
+        document.body.addEventListener('touchstart', (e) => { 
+            touchstartX = e.changedTouches[0].screenX;
+            touchstartY = e.changedTouches[0].screenY;
+        });
+
+        document.body.addEventListener('touchend', (e) => {
+            let touchendX = e.changedTouches[0].screenX;
+            let touchendY = e.changedTouches[0].screenY;
+            handleGesture(touchstartX, touchendX, touchstartY, touchendY);
+        });
+
+        function handleGesture(startX, endX, startY, endY) {
+            const diffX = endX - startX;
+            const diffY = endY - startY;
+
+            const sensitivity = 30; 
+
+            if (Math.abs(diffX) > Math.abs(diffY) && Math.abs(diffX) > sensitivity) {
+                if (diffX > 0) {
+                    tryMove(0, 1); 
+                } else {
+                    tryMove(0, -1); 
+                }
+            } else if (Math.abs(diffY) > sensitivity) {
+                if (diffY > 0) {
+                    tryMove(1, 0); 
+                } else {
+                    tryMove(-1, 0); 
+                }
+            }
+        }
+        
+        // C. O/X 버튼 클릭 이벤트
+        document.getElementById('btn-o').addEventListener('click', () => checkAnswer('O'));
+        document.getElementById('btn-x').addEventListener('click', () => checkAnswer('X'));
+        
+        // 게임 초기화 및 리셋 함수
+        function initGame() {
+            createMaze();
+            playerPos = { row: 0, col: 0 };
+            quizIndexCounter = 0;
+            $winOverlay.style.display = 'none';
+            drawMaze();
+        }
+
+        function resetGame() {
+            initGame();
+        }
+
+    </script>
+
+</body>
+</html>
